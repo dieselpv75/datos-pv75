@@ -166,12 +166,12 @@
       var ds = allDocs(), arr = Object.keys(ds).map(function (k) { return Object.assign({ id: k }, ds[k]); }).filter(function (o) { return o.grupo === view.g && o.diesel === view.d; })
         .sort(function (a, b) { return (b.fecha || "").localeCompare(a.fecha || "") || (b.updated || 0) - (a.updated || 0); });
       m.innerHTML = '<button class="btn pri" type="button" id="btnNew" style="width:100%">+ Nuevo PV</button>' + (arr.length ? '<div class="list">' + arr.map(function (o) {
-        return '<div class="item"><a href="#pv-' + hex(o.id) + '"><b>' + esc(fmtDate(o.fecha)) + (o.ot ? " · OT " + esc(o.ot) : "") + "</b><small>" + Object.keys(o.v || {}).length + ' datos</small></a><button class="btn danger" type="button" data-del="' + esc(o.id) + '">Eliminar</button></div>';
+        return '<div class="item"><a href="#pv-' + hex(o.id) + '"><b>' + esc(fmtDate(o.fecha)) + (o.ot ? " · OT " + esc(o.ot) : "") + "</b><small>" + Object.keys(o.v || {}).length + ' datos' + (function () { var n = outOf(o.v || {}, "m1").length + outOf(o.v || {}, "m2").length; return n ? ' · <span class="w">⚠ ' + n + ' fuera de rango</span>' : ""; })() + '</small></a><button class="btn danger" type="button" data-del="' + esc(o.id) + '">Eliminar</button></div>';
       }).join("") + "</div>" : '<div class="empty">' + (dbReady || localOnly ? "No hay PV guardados en este diésel. Pulsa «Nuevo PV»." : "Cargando…") + "</div>");
     } else if (cur) {
       var body = { arr: secArr, alt: secAlt, m1: function () { return secMotor("m1", 1, "SH"); }, m2: function () { return secMotor("m2", 2, "SIH"); }, vib: secVib, fin: secFin }[section]();
       m.innerHTML = body;
-      if (section === "m1") spread("m1"); if (section === "m2") spread("m2");
+      if (section === "m1" || section === "m2") { spread(section); autoObs(section); }
       tick();
     } else {
       m.innerHTML = '<div class="empty">' + (dbReady || localOnly ? 'No se encuentra este PV. <a href="#" style="text-decoration:underline">Volver al inicio</a>' : "Cargando…") + "</div>";
@@ -190,14 +190,14 @@
       ' placeholder="' + esc(o.ph || "") + '" aria-label="' + esc(o.al || "") + '" value="' + esc(val(k)) + '"' + (o.cls ? ' class="' + o.cls + '"' : "") + ">";
   }
   function obsIn(k) { return '<input type="text" class="obsin full" autocomplete="off" id="f_obs_' + k.replace(/\./g, "_") + '" data-k="obs.' + k + '" placeholder="Observaciones" aria-label="Observaciones" value="' + esc(val("obs." + k)) + '">'; }
-  function obsBox(k, label) { return '<section class="card"><h3>Observaciones' + (label ? " · " + label : "") + '</h3><textarea id="obs_' + k + '" data-k="obs.' + k + '" aria-label="Observaciones">' + esc(val("obs." + k)) + "</textarea></section>"; }
+  function obsBox(k, label) { return '<section class="card"><h3>Observaciones' + (label ? " · " + label : "") + '</h3><div class="auto" id="auto_' + k + '" hidden></div><textarea id="obs_' + k + '" data-k="obs.' + k + '" aria-label="Observaciones">' + esc(val("obs." + k)) + "</textarea></section>"; }
   function rowN(prefix, r, idx) {
     var cells = "";
     for (var c = 0; c < 3; c++) {
       var k = prefix + "." + r.k + "." + c;
       cells += inp(k, { ph: ["Ini", "30", "60"][c], al: r.l + " " + COLS[c], cls: flag(r, val(k)), r: prefix + "|" + idx });
     }
-    return '<div class="row"><div class="rl"><div class="n">' + esc(r.l) + (r.panel ? "<em>panel</em>" : "") + "</div>" + (r.ref ? '<span class="ref">' + esc(r.ref) + "</span>" : "") +
+    return '<div class="row"><div class="rl"><div class="n">' + esc(r.l) + (r.panel ? "<em>panel</em>" : "") + "</div>" + (r.ref ? '<span class="ref">Normal ' + esc(r.ref) + (r.u ? " " + esc(r.u) : "") + "</span>" : "") +
       '</div><div class="rl"><span class="u">' + esc(r.u) + '</span></div><div class="cols c3">' + cells + "</div></div>";
   }
   function head3() { return '<div class="colhead">' + COLS.map(function (c) { return "<span>" + c + "</span>"; }).join("") + "</div>"; }
@@ -266,6 +266,28 @@
       '<section class="card"><div class="actions"><button class="btn pri" type="button" id="btnXls">Exportar Excel</button><button class="btn" type="button" id="btnCopy">Copiar resumen</button><button class="btn danger" type="button" id="btnDel">Eliminar este PV</button></div></section>';
   }
 
+  // Fuera de rango: se calcula a partir de los valores, así desaparece sola si corriges el dato.
+  function outOf(v, p) {
+    var L = [], g = function (k) { return v[k] == null ? "" : v[k]; };
+    function chk(pre, rows) {
+      rows.forEach(function (r) {
+        if (r.lo == null && r.hi == null) return;
+        for (var c = 0; c < 3; c++) { var x = g(pre + "." + r.k + "." + c); if (flag(r, x) === "bad") L.push(r.l + " (" + COLS[c] + "): " + x + " " + r.u + " · normal " + r.ref + " " + r.u); }
+      });
+    }
+    chk(p, MOTOR); chk(p + "c", CYL);
+    for (var c = 0; c < 3; c++) {
+      var vals = CYL_ONLY.map(function (k) { return num(g(p + "c." + k + "." + c)); }).filter(function (n) { return !isNaN(n); });
+      if (vals.length > 1) { var d = Math.max.apply(null, vals) - Math.min.apply(null, vals); if (d > 60) L.push("Diferencia entre cilindros (" + COLS[c] + "): " + Math.round(d) + " °C · máx. 60 °C"); }
+    }
+    return L;
+  }
+  function autoObs(p) {
+    var el = $("#auto_" + p); if (!el) return;
+    var L = outOf(cur.v, p);
+    el.hidden = !L.length;
+    el.innerHTML = L.length ? "<b>Fuera de rango (automático)</b>" + L.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") : "";
+  }
   function spread(p) {
     var el = $("#spread_" + p); if (!el) return;
     var out = [];
@@ -320,6 +342,7 @@
         var row = pre === "alt" ? ALT[idx] : (pre.slice(-1) === "c" ? CYL[idx] : MOTOR[idx]);
         t.classList.toggle("bad", flag(row, t.value) === "bad");
         if (pre === "m1c") spread("m1"); if (pre === "m2c") spread("m2");
+        if (/^m[12]c?$/.test(pre)) autoObs(pre.slice(0, 2));
       }
     } else if (t.id === "obs") { cur.obs = t.value; touch(); }
     else if (t.id === "ot") { cur.ot = t.value.trim(); touch(); }
@@ -378,6 +401,7 @@
         MOTOR.forEach(function (r) { rows.push([r.l, r.u, g(m[0] + "." + r.k + ".0"), g(m[0] + "." + r.k + ".1"), g(m[0] + "." + r.k + ".2"), r.ref]); });
         CYL.forEach(function (r) { rows.push([r.l, r.u, g(m[0] + "c." + r.k + ".0"), g(m[0] + "c." + r.k + ".1"), g(m[0] + "c." + r.k + ".2"), r.ref]); });
         rows.push([], ["Observaciones", "", o(m[0])]);
+        var fr = outOf(v, m[0]); if (fr.length) { rows.push([], ["Fuera de rango (automático)"]); fr.forEach(function (x) { rows.push([x]); }); }
         add(m[1], rows);
       });
       var vr = [["Equipo", "Punto", "Vertical", "Horizontal", "Axial"]];
@@ -401,6 +425,7 @@
       CYL.forEach(function (r) { line(m[1] + " " + r.l, [0, 1, 2].map(function (c) { return m[0] + "c." + r.k + "." + c; })); });
     });
     Object.keys(cur.v).filter(function (k) { return /^(arr|fug|vib|obs)/.test(k) && !/^arr\.(t0|t1|ine0)$/.test(k); }).sort().forEach(function (k) { L.push(k + ": " + cur.v[k]); });
+    ["m1", "m2"].forEach(function (p) { outOf(cur.v, p).forEach(function (x) { L.push("⚠ " + (p === "m1" ? "Motor 1 SH" : "Motor 2 SIH") + " · " + x); }); });
     if (cur.obs) L.push("Obs: " + cur.obs);
     var txt = L.join("\n");
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast("Resumen copiado"); }, function () { toast("No se pudo copiar"); });
