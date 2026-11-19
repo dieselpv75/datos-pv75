@@ -8,7 +8,7 @@ App web para apuntar en el móvil o la tablet los datos de una prueba de vigilan
 - Exporta cada PV a Excel (.xlsx) y hace copias de seguridad en .json.
 
 ## Ficheros
-- `index.html`: toda la app.
+- `index.html`: la página. `app.js`: toda la lógica (fuera del HTML para que la CSP prohíba scripts en línea).
 - `sw.js`: funcionamiento sin conexión. **Al cambiar cualquier fichero, sube `CACHE` (`toma-pv-v1` → `v2`)** o los aparatos seguirán con la versión vieja.
 - `manifest.webmanifest`, `icons/`: instalación.
 - `vendor/xlsx.full.min.js`: SheetJS 0.18.5 (Apache-2.0), para el Excel.

@@ -1,7 +1,7 @@
 // Funcionamiento sin conexión. Al publicar cambios, sube el número de versión.
-const CACHE = "toma-pv-v1";
+const CACHE = "toma-pv-v2";
 const ASSETS = [
-  "./", "index.html", "manifest.webmanifest", "vendor/xlsx.full.min.js",
+  "./", "index.html", "app.js", "manifest.webmanifest", "vendor/xlsx.full.min.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-500-normal.woff2",
   "fonts/barlow-condensed-latin-600-normal.woff2", "fonts/barlow-condensed-latin-700-normal.woff2",
