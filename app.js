@@ -195,12 +195,12 @@
     var cells = "";
     for (var c = 0; c < 3; c++) {
       var k = prefix + "." + r.k + "." + c;
-      cells += inp(k, { ph: ["Ini", "30", "60"][c], al: r.l + " " + COLS[c], cls: flag(r, val(k)), r: prefix + "|" + idx });
+      cells += inp(k, { ph: ["Ini", "30", "60"][c], al: r.l + " " + COLS[c], cls: c === 0 ? "" : flag(r, val(k)), r: prefix + "|" + idx });
     }
     return '<div class="row"><div class="rl"><div class="n">' + esc(r.l) + (r.panel ? "<em>panel</em>" : "") + "</div>" + (r.ref ? '<span class="ref">Normal ' + esc(r.ref) + (r.u ? " " + esc(r.u) : "") + "</span>" : "") +
       '</div><div class="rl"><span class="u">' + esc(r.u) + '</span></div><div class="cols c3">' + cells + "</div></div>";
   }
-  function head3() { return '<div class="colhead">' + COLS.map(function (c) { return "<span>" + c + "</span>"; }).join("") + "</div>"; }
+  function head3() { return '<div class="colhead">' + COLS.map(function (c, i) { return "<span>" + c + (i === 0 ? "<br><small>sin rango</small>" : "") + "</span>"; }).join("") + "</div>"; }
   function single(k, label, unit, o) {
     o = o || {};
     return '<div class="single"><div class="n">' + esc(label) + '<span class="u2">' + esc(unit) + (o.live ? ' · <span class="live" data-live="' + o.live + '"></span>' : "") + '</span></div><div class="inl">' +
@@ -272,13 +272,13 @@
     function chk(pre, rows) {
       rows.forEach(function (r) {
         if (r.lo == null && r.hi == null) return;
-        for (var c = 0; c < 3; c++) { var x = g(pre + "." + r.k + "." + c); if (flag(r, x) === "bad") L.push(r.l + " (" + COLS[c] + "): " + x + " " + r.u + " · normal " + r.ref + " " + r.u); }
+        for (var c = 1; c < 3; c++) { var x = g(pre + "." + r.k + "." + c); if (flag(r, x) === "bad") L.push(r.l + " (" + COLS[c] + "): " + x + " " + r.u + " · normal " + r.ref + " " + r.u); }
       });
     }
     chk(p, MOTOR); chk(p + "c", CYL);
     for (var c = 0; c < 3; c++) {
       var vals = CYL_ONLY.map(function (k) { return num(g(p + "c." + k + "." + c)); }).filter(function (n) { return !isNaN(n); });
-      if (vals.length > 1) { var d = Math.max.apply(null, vals) - Math.min.apply(null, vals); if (d > 60) L.push("Diferencia entre cilindros (" + COLS[c] + "): " + Math.round(d) + " °C · máx. 60 °C"); }
+      if (vals.length > 1) { var d = Math.max.apply(null, vals) - Math.min.apply(null, vals); if (c > 0 && d > 60) L.push("Diferencia entre cilindros (" + COLS[c] + "): " + Math.round(d) + " °C · máx. 60 °C"); }
     }
     return L;
   }
@@ -295,7 +295,7 @@
       var vals = CYL_ONLY.map(function (k) { return num(val(p + "c." + k + "." + c)); }).filter(function (n) { return !isNaN(n); });
       if (vals.length < 2) { out.push(COLS[c] + ": –"); continue; }
       var d = Math.max.apply(null, vals) - Math.min.apply(null, vals), mean = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
-      out.push(COLS[c] + ": dif. " + Math.round(d) + (d > 60 ? ' <span class="w">⚠ &gt; 60</span>' : "") + " · media cilindros " + mean.toFixed(0));
+      out.push(COLS[c] + ": dif. " + Math.round(d) + (c > 0 && d > 60 ? ' <span class="w">⚠ &gt; 60</span>' : "") + " · media cilindros " + mean.toFixed(0));
     }
     el.innerHTML = out.join("<br>");
   }
@@ -340,7 +340,7 @@
       if (t.dataset.r) {
         var pr = t.dataset.r.split("|"), pre = pr[0], idx = +pr[1];
         var row = pre === "alt" ? ALT[idx] : (pre.slice(-1) === "c" ? CYL[idx] : MOTOR[idx]);
-        t.classList.toggle("bad", flag(row, t.value) === "bad");
+        t.classList.toggle("bad", !/\.0$/.test(t.dataset.k) && flag(row, t.value) === "bad");
         if (pre === "m1c") spread("m1"); if (pre === "m2c") spread("m2");
         if (/^m[12]c?$/.test(pre)) autoObs(pre.slice(0, 2));
       }

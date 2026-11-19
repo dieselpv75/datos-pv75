@@ -1,5 +1,5 @@
 // Funcionamiento sin conexión. Al publicar cambios, sube el número de versión.
-const CACHE = "toma-pv-v3";
+const CACHE = "toma-pv-v4";
 const ASSETS = [
   "./", "index.html", "app.js", "manifest.webmanifest", "vendor/xlsx.full.min.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
