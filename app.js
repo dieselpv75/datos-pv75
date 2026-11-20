@@ -500,7 +500,7 @@
       else if (isIOS()) inst = '<p class="note">Para instalarla: en Safari, botón Compartir y «Añadir a pantalla de inicio».</p>';
       else inst = '<p class="note">Para instalarla: menú del navegador (⋮) y «Instalar aplicación» o «Añadir a pantalla de inicio».</p>';
     }
-    return '<a class="btn" href="ayuda.html" style="display:block;text-align:center">Guía de uso</a>' +
+    return '<a class="btn pri" href="ayuda.html" style="display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;min-height:52px">Tutorial · cómo se usa la app</a>' +
       '<section class="card"><h3>Datos y copia</h3>' + inst +
       '<p class="note">Los PV se guardan solo en este aparato y la app funciona sin cobertura. Haz una copia de vez en cuando: si borras los datos del navegador o desinstalas la app, se pierden. La copia también sirve para pasar los PV a otro aparato.</p>' +
       '<div class="actions" style="justify-content:flex-start"><button class="btn" type="button" id="btnBackup">Hacer copia</button><button class="btn" type="button" id="btnRestore">Restaurar copia</button></div>' +
@@ -525,6 +525,12 @@
 
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+    // Cuando llega una versión nueva, recarga una vez para usarla ya (sin esperar a la siguiente apertura).
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController || reloaded) { hadController = true; return; }
+      reloaded = true; if (cur) lsSet(cur.id, payload()); location.reload();
+    });
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   try { localStorage.setItem("gde__test", "1"); localStorage.removeItem("gde__test"); setStatus("Guardado"); } catch (e) { storageOk = false; setStatus("No se puede guardar", true); }
