@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guía de uso · Toma de datos PV</title>
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b6b57">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+/* Guía: columna de lectura con capturas al lado en pantallas anchas y debajo en el móvil */
+:root {
+  --bg: #e9ede8; --card: #f6f8f4; --ink: #17211c; --mute: #5d6b63; --line: #c5cec6;
+  --acc: #0b6b57; --acc-ink: #ffffff; --bad: #b3261e; --badbg: #f9dedb;
+  --f-disp: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Barlow", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, monospace;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1512; --card: #17201b; --ink: #e4ece6; --mute: #8fa097; --line: #2c3a32; --acc: #3fc2a0; --acc-ink: #04201a; --bad: #ff8a80; --badbg: #3a1b19; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--f-body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { background: var(--acc); color: var(--acc-ink); }
+header.top .wrap { padding-block: 28px 30px; }
+.back { display: inline-block; color: inherit; font: 600 15px/1 var(--f-disp); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; border: 1.5px solid currentColor; border-radius: 8px; padding: 10px 12px; margin-bottom: 18px; }
+h1 { font: 700 clamp(36px, 7vw, 56px)/1 var(--f-disp); letter-spacing: .01em; text-transform: uppercase; margin: 0 0 10px; text-wrap: balance; }
+.lead { font-size: 19px; max-width: 62ch; margin: 0; opacity: .92; }
+main { padding-block: 28px 60px; display: flex; flex-direction: column; gap: 22px; }
+section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px 20px; }
+h2 { font: 700 30px/1.1 var(--f-disp); text-transform: uppercase; letter-spacing: .02em; margin: 0 0 12px; text-wrap: balance; }
+h2 .n { color: var(--acc); margin-right: 10px; }
+h3 { font: 600 17px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .1em; color: var(--mute); margin: 20px 0 8px; }
+p, li { max-width: 66ch; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 12px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+b, strong { font-weight: 500; color: var(--ink); }
+kbd, .k { font: 500 14px/1 var(--f-disp); letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--ink); border-radius: 6px; padding: 3px 7px; white-space: nowrap; }
+.k.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.k.stop { background: var(--bad); border-color: var(--bad); color: var(--card); }
+.ref { font: 500 13px/1 var(--f-num); color: var(--acc); border: 1px solid var(--acc); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.red { font: 500 15px/1 var(--f-num); color: var(--bad); background: var(--badbg); border: 1.5px solid var(--bad); border-radius: 6px; padding: 3px 8px; }
+.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; padding: 0; list-style: none; margin: 0; }
+.toc li { margin: 0; max-width: none; }
+.toc a { display: block; text-decoration: none; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-weight: 500; }
+.toc a span { color: var(--acc); font-family: var(--f-num); margin-right: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 26px; align-items: start; }
+.split.two { grid-template-columns: minmax(0, 1fr) 280px 280px; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
+figcaption { font-size: 14px; color: var(--mute); margin-top: 8px; }
+.benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.benefits li { margin: 0; background: var(--bg); border-radius: 10px; padding: 14px; max-width: none; }
+.benefits b { display: block; font: 700 19px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 4px; }
+.note { border-left: 4px solid var(--acc); background: var(--bg); padding: 12px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; max-width: 66ch; }
+.note.warn { border-left-color: var(--bad); }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+.tablewrap { overflow-x: auto; margin: 6px 0 12px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 14px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
+td:first-child { white-space: nowrap; }
+.faq dt { font-weight: 500; margin-top: 14px; }
+.faq dd { margin: 4px 0 0; color: var(--ink); max-width: 66ch; }
+footer { color: var(--mute); font-size: 14px; padding-block: 0 40px; }
+a { color: var(--acc); }
+a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+@media (max-width: 820px) {
+  .split, .split.two { grid-template-columns: minmax(0, 1fr); }
+  figure { max-width: 300px; }
+  .split.two figure { max-width: 300px; }
+}
+@media print {
+  :root { --bg: #fff; --card: #fff; }
+  header.top { background: #fff; color: #000; border-bottom: 2px solid #000; }
+  .back, .toc { display: none; }
+  section.card { break-inside: avoid-page; border: 0; padding: 0; }
+  figure img { box-shadow: none; }
+  .split, .split.two { grid-template-columns: minmax(0, 1fr) 200px; }
+  .split.two figure:last-child { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="back" href="./">← Volver a la app</a>
+    <h1>Toma de datos PV · Guía de uso</h1>
+    <p class="lead">Cómo instalar la app en el móvil o la tablet, rellenar una prueba de vigilancia del diésel paso a paso, entender los avisos y enviar los datos.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="card" aria-labelledby="indice">
+  <h2 id="indice">Contenido</h2>
+  <ul class="toc">
+    <li><a href="#que-es"><span>1</span>Qué es y para qué sirve</a></li>
+    <li><a href="#instalar"><span>2</span>Instalar la app</a></li>
+    <li><a href="#navegar"><span>3</span>Grupo, diésel y PV</a></li>
+    <li><a href="#ficha"><span>4</span>Dentro de un PV</a></li>
+    <li><a href="#cronos"><span>5</span>Cronómetros</a></li>
+    <li><a href="#datos"><span>6</span>Apuntar valores</a></li>
+    <li><a href="#rojo"><span>7</span>Qué significa el rojo</a></li>
+    <li><a href="#auto"><span>8</span>Valores automáticos</a></li>
+    <li><a href="#obs"><span>9</span>Observaciones</a></li>
+    <li><a href="#exportar"><span>10</span>Exportar y enviar</a></li>
+    <li><a href="#copia"><span>11</span>Copia y otro aparato</a></li>
+    <li><a href="#faq"><span>12</span>Problemas frecuentes</a></li>
+  </ul>
+</section>
+
+<section class="card" id="que-es">
+  <h2><span class="n">1</span>Qué es y para qué sirve</h2>
+  <p>Es la ficha de toma de datos de la prueba de vigilancia (PV) del grupo diésel, pasada al móvil. Tiene los mismos apartados y en el mismo orden que la ficha de papel: previo arranque, tiempos, alternador, motor 1 (SH), motor 2 (SIH), cilindros, vibraciones y fugas. En lugar de apuntar en una hoja y pasarlo a limpio después, lo apuntas directamente y sale un Excel listo para enviar.</p>
+  <ul class="benefits">
+    <li><b>Cronómetros integrados</b>Un botón arranca la prueba y cada tiempo se para con su botón. Se acabaron el cronómetro aparte y las cuentas a mano.</li>
+    <li><b>Avisos al momento</b>Cada parámetro muestra su rango normal. Si un valor se sale, se pinta en rojo mientras estás delante del equipo, cuando aún puedes repetir la lectura.</li>
+    <li><b>Cálculos solos</b>Las presiones diferenciales, la diferencia entre cilindros y la media se calculan sin calculadora.</li>
+    <li><b>Observaciones automáticas</b>Todo lo que está fuera de rango queda anotado solo, con el valor y el rango.</li>
+    <li><b>Excel en un toque</b>Un fichero con una hoja por apartado, que mandas por correo desde el propio móvil.</li>
+    <li><b>Funciona sin cobertura</b>Una vez instalada, abre y guarda sin red. Pensada para la sala de motores.</li>
+    <li><b>Sin cuentas</b>No hay que registrarse. Los datos se quedan en tu aparato y no se envían a ningún servidor.</li>
+    <li><b>Historial ordenado</b>Cada PV queda guardado por grupo, diésel y fecha, para consultarlo después.</li>
+  </ul>
+  <div class="note">La app es una ayuda para tomar los datos. Las firmas de la ficha (CCC y supervisor) siguen haciéndose como hasta ahora.</div>
+</section>
+
+<section class="card" id="instalar">
+  <h2><span class="n">2</span>Instalar la app</h2>
+  <p>La primera vez hay que abrirla <b>con conexión</b> (datos o wifi). Después ya funciona sin cobertura.</p>
+  <h3>Android (Chrome)</h3>
+  <ol>
+    <li>Abre Chrome y entra en <b>https://dieselpv75.github.io/datos-pv75/</b></li>
+    <li>Si en la pantalla de inicio aparece el botón <span class="k pri">Instalar app</span>, púlsalo. Si no aparece, abre el menú <b>⋮</b> (arriba a la derecha) y elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.</li>
+    <li>Confirma. Aparece el icono verde <b>Toma PV</b> entre tus aplicaciones.</li>
+  </ol>
+  <h3>iPhone y iPad (Safari)</h3>
+  <ol>
+    <li>Abre <b>Safari</b> (tiene que ser Safari, no Chrome) y entra en la misma dirección.</li>
+    <li>Pulsa el botón <b>Compartir</b> (cuadrado con flecha hacia arriba).</li>
+    <li>Baja y elige <b>Añadir a pantalla de inicio</b> › <b>Añadir</b>.</li>
+  </ol>
+  <h3>Actualizaciones</h3>
+  <p>Cuando haya una versión nueva, la app la descarga sola la siguiente vez que la abras con conexión. No hay que reinstalar nada. Si alguna vez dudas, ciérrala del todo y vuelve a abrirla con red.</p>
+  <div class="note warn">Si el aparato es de la empresa y no deja instalar, puedes usarla igual desde el navegador con la misma dirección. Si no carga, consúltalo con informática.</div>
+</section>
+
+<section class="card" id="navegar">
+  <h2><span class="n">3</span>Grupo, diésel y PV</h2>
+  <div class="split two">
+    <div>
+      <p>La app se organiza igual que en planta:</p>
+      <ol>
+        <li><b>Pantalla de inicio:</b> elige <b>Grupo 1</b> o <b>Grupo 2</b>. Cada recuadro indica cuántos PV tienes guardados.</li>
+        <li><b>Diésel:</b> elige <b>A</b> o <b>B</b>.</li>
+        <li><b>Lista de PV:</b> salen todos los PV de ese diésel, del más reciente al más antiguo, con fecha, número de OT, cuántos datos tienen y, si los hay, cuántos valores están fuera de rango.</li>
+      </ol>
+      <p>Desde la lista:</p>
+      <ul>
+        <li><span class="k pri">+ Nuevo PV</span> abre una ficha en blanco con la fecha de hoy.</li>
+        <li>Tocando un PV lo abres para consultarlo o seguir rellenándolo.</li>
+        <li><span class="k">Eliminar</span> borra ese PV. Hay que tocarlo <b>dos veces</b> (la primera pone «¿Seguro?»), para que no se borre sin querer. Lo borrado no se puede recuperar.</li>
+      </ul>
+      <p>La flecha <span class="k">←</span> de arriba vuelve al paso anterior. El botón Atrás del móvil también funciona.</p>
+    </div>
+    <figure><img src="ayuda/1-inicio.jpg" alt="Pantalla de inicio con los recuadros Grupo 1 y Grupo 2 y la sección Datos y copia" width="412" height="915" loading="lazy"><figcaption>Inicio: elegir grupo.</figcaption></figure>
+    <figure><img src="ayuda/3-lista.jpg" alt="Lista de PV del grupo 1 diésel A con el botón Nuevo PV y dos PV guardados" width="412" height="915" loading="lazy"><figcaption>Lista de PV del diésel, con avisos.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="ficha">
+  <h2><span class="n">4</span>Dentro de un PV</h2>
+  <div class="split">
+    <div>
+      <p>Arriba siempre ves en qué PV estás (grupo, diésel y fecha), el botón <span class="k">Excel</span> y el estado del guardado.</p>
+      <p>Debajo están las <b>pestañas</b>, una por cada apartado de la ficha. Si no caben todas, se desliza la barra con el dedo:</p>
+      <div class="tablewrap"><table>
+        <tr><th>Pestaña</th><th>Qué contiene</th></tr>
+        <tr><td>Arranque</td><td>Fecha y nº de OT, 9.1 compresores, cronómetro del PV y tiempos 9.2 a 9.6.</td></tr>
+        <tr><td>Alternador</td><td>9.3 potencia, reactiva, cojinetes y aceite.</td></tr>
+        <tr><td>Motor 1 SH</td><td>Presiones y temperaturas del motor 1, cilindros A1–B8 y turbos.</td></tr>
+        <tr><td>Motor 2 SIH</td><td>Lo mismo para el motor 2.</td></tr>
+        <tr><td>Vibraciones</td><td>9.3.2 cojinetes del alternador, turbos y bancadas (mm/s).</td></tr>
+        <tr><td>Fugas</td><td>9.5 recogida de fugas, observaciones generales, Excel y eliminar el PV.</td></tr>
+      </table></div>
+      <p><b>Todo se guarda solo</b> mientras escribes; no hay botón de guardar. Arriba a la derecha verás «Guardando…» y enseguida «Guardado». Puedes cerrar la app, bloquear el móvil o cambiar de PV: al volver, todo sigue ahí.</p>
+    </div>
+    <figure><img src="ayuda/4-ficha.jpg" alt="Ficha de un PV abierta en la pestaña Arranque con fecha, nº de OT y compresores" width="412" height="915" loading="lazy"><figcaption>Ficha abierta en Arranque.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="cronos">
+  <h2><span class="n">5</span>Cronómetros</h2>
+  <div class="split two">
+    <div>
+      <p>Están en la pestaña <b>Arranque</b>. Hay un reloj grande del PV y cada tiempo de la ficha tiene su botón al lado.</p>
+      <h3>Secuencia normal</h3>
+      <ol>
+        <li><span class="k pri">▶ Start PV</span> al dar arranque. El reloj grande empieza a contar y la <b>hora de inicio de arranque</b> se rellena con la hora exacta. Desde ese momento <b>todos los tiempos cuentan a la vez</b>: compresor, parcial y total.</li>
+        <li><b>Tiempo de funcionamiento del compresor</b>: pulsa su <span class="k stop">Stop</span> cuando pare el compresor.</li>
+        <li><b>9.2.2 Tiempo parcial</b> (apertura electroválvula a corte soft-start): su <span class="k stop">Stop</span> guarda los segundos.</li>
+        <li><b>9.2.3 Tiempo total de arranque</b>: su <span class="k stop">Stop</span> guarda el tiempo en hh:mm:ss.</li>
+        <li><b>9.4 Tiempo de inercia al paro</b>: tiene su propio cronómetro. Pulsa <span class="k pri">Start</span> al dar paro y <span class="k stop">Stop</span> cuando el motor se detenga.</li>
+      </ol>
+      <div class="note">Al pulsar <b>Stop de la inercia</b> también se para el reloj grande, se rellena la <b>hora final de parado</b> con la hora exacta y, si no lo habías parado antes, el <b>tiempo total</b>. Con un solo toque cierras la prueba.</div>
+      <h3>Otros botones</h3>
+      <ul>
+        <li><span class="k stop">■ Stop PV</span> para el reloj grande y apunta la hora final, por si terminas sin usar la inercia.</li>
+        <li><span class="k">Reiniciar</span> borra <b>todos</b> los tiempos para repetir la prueba. Hay que tocarlo dos veces.</li>
+        <li>Mientras un tiempo está corriendo, al lado de su nombre ves en verde cuánto lleva.</li>
+      </ul>
+      <h3>Bueno saber</h3>
+      <ul>
+        <li>Si bloqueas el móvil o cierras la app, <b>los cronómetros siguen contando</b>: se basan en la hora de inicio, no en tener la pantalla encendida.</li>
+        <li>Para repetir un solo tiempo, borra el número de su casilla y vuelve a pulsar su Stop.</li>
+        <li>Las casillas también se pueden escribir a mano.</li>
+        <li>Los tiempos del <b>9.6</b> (tiempo de arranque, 320 rpm, permisivo, 49 Hz) se sacan del registro y se escriben a mano.</li>
+        <li>Debajo de cada tiempo hay una casilla de <b>observaciones</b> propia.</li>
+      </ul>
+    </div>
+    <figure><img src="ayuda/5-cronometro.jpg" alt="Cronómetro del PV en marcha con los botones Start PV, Stop PV y Reiniciar" width="412" height="915" loading="lazy"><figcaption>Reloj del PV en marcha. El parcial ya está parado (6,3 s) y el total sigue contando.</figcaption></figure>
+    <figure><img src="ayuda/6-tiempos.jpg" alt="Filas de tiempo total e inercia con sus botones Stop y Start y casillas de observaciones" width="412" height="915" loading="lazy"><figcaption>Tiempo total e inercia, cada uno con sus botones.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="datos">
+  <h2><span class="n">6</span>Apuntar valores</h2>
+  <div class="split">
+    <div>
+      <p>En alternador y motores, cada parámetro tiene tres casillas, una por toma: <b>Inicial</b>, <b>30 min</b> y <b>60 min</b>. Toca la casilla y escribe el número.</p>
+      <ul>
+        <li>Puedes usar <b>coma o punto</b> para los decimales (7,2 o 7.2).</li>
+        <li>Debajo del nombre de cada parámetro está la <b>unidad</b> (kg/cm², °C, mm c.a., mm…).</li>
+        <li>A la derecha, en verde, el <b>rango normal</b> de la ficha: <span class="ref">Normal 6,1 a 7,8 kg/cm²</span>.</li>
+        <li>La etiqueta <span class="k" style="font-size:12px;padding:1px 5px">panel</span> indica que el dato se toma en los paneles de la sala de cuadros de control (en la ficha de papel va en cursiva). Los demás, en la sala de motores.</li>
+        <li>Con la tecla Intro / Siguiente del teclado saltas a la siguiente casilla.</li>
+        <li>Para corregir, borra y escribe de nuevo. Una casilla vacía es un dato no tomado.</li>
+      </ul>
+      <p>En la pestaña <b>Arranque</b>, rellena también la <b>fecha</b> (si no es hoy) y el <b>nº de OT</b>. Con «Vaciar tanques recogida de fugas» se marca <b>SÍ</b> o <b>NO</b>; tocando otra vez el mismo botón se desmarca.</p>
+    </div>
+    <figure><img src="ayuda/7-motor.jpg" alt="Pestaña Motor 1 con las columnas Inicial, 30 min y 60 min, rangos normales y un valor en rojo" width="412" height="915" loading="lazy"><figcaption>Motor 1: tres tomas por parámetro y rango normal a la derecha.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="rojo">
+  <h2><span class="n">7</span>Qué significa que un valor esté en rojo</h2>
+  <p>Una casilla en rojo, como <span class="red">8,1</span>, quiere decir que <b>ese valor está fuera del rango normal</b> que marca la ficha para ese parámetro.</p>
+  <ul>
+    <li>Se comprueba <b>solo en las tomas de 30 y 60 min</b>. La toma <b>Inicial no se compara</b> con los rangos, porque el motor aún no está estabilizado. Por eso su columna pone «sin rango».</li>
+    <li>También avisa si la <b>diferencia entre cilindros</b> (la más caliente menos la más fría) supera <b>60 °C</b>, igualmente solo a 30 y 60 min.</li>
+    <li>El rojo <b>no bloquea nada</b> ni cambia el valor: es un aviso para que lo veas en el momento. Lo normal es repetir la lectura y, si se confirma, dejarlo anotado y comunicarlo como se haga habitualmente.</li>
+    <li>Si corriges el valor y vuelve a estar dentro del rango, el rojo desaparece.</li>
+  </ul>
+  <h3>Rangos que comprueba la app</h3>
+  <div class="tablewrap"><table>
+    <tr><th>Parámetro</th><th>Rango normal</th></tr>
+    <tr><td>Presión aceite antes filtro</td><td>6,1 a 7,8 kg/cm²</td></tr>
+    <tr><td>Presión aceite después de filtro</td><td>5,8 a 7,4 kg/cm²</td></tr>
+    <tr><td>Presión diferencial aceite</td><td>&lt; 0,6 kg/cm²</td></tr>
+    <tr><td>Temp. aceite después de cambiador</td><td>50 a 70 °C</td></tr>
+    <tr><td>Presión agua alta temperatura</td><td>3,4 a 5 kg/cm²</td></tr>
+    <tr><td>Temp. agua alta temperatura</td><td>65 a 85 °C</td></tr>
+    <tr><td>Presión agua baja temperatura</td><td>3,8 a 5,1 kg/cm²</td></tr>
+    <tr><td>Temp. agua baja temperatura</td><td>≤ 45 °C</td></tr>
+    <tr><td>Presión gasoil después filtro</td><td>2 a 4,5 kg/cm²</td></tr>
+    <tr><td>Presión diferencial gasoil</td><td>&lt; 1 kg/cm²</td></tr>
+    <tr><td>Presión aire sobrealimentación</td><td>0,9 a 1,4 kg/cm²</td></tr>
+    <tr><td>Presión cárter</td><td>5 a 23 mm c.a.</td></tr>
+    <tr><td>Pos. cremallera bomba inyección</td><td>11,8 a 15,8 mm</td></tr>
+    <tr><td>Temp. cilindros A1–A8 y B1–B8</td><td>≤ 550 °C</td></tr>
+    <tr><td>Temp. turbo lado A y lado B</td><td>≤ 610 °C</td></tr>
+    <tr><td>Diferencia entre cilindros</td><td>máx. 60 °C</td></tr>
+  </table></div>
+  <p>Los parámetros sin rango en la ficha (alternador, temperatura de aceite antes del cambiador, presión de gasoil antes de filtro, aire de admisión y vibraciones) no se comprueban.</p>
+</section>
+
+<section class="card" id="auto">
+  <h2><span class="n">8</span>Valores que se calculan solos</h2>
+  <ul>
+    <li><b>Presión diferencial aceite</b> = presión antes de filtro − presión después de filtro.</li>
+    <li><b>Presión diferencial gasoil</b> = presión antes de filtro − presión después de filtro.</li>
+  </ul>
+  <p>Se rellenan en cuanto escribes los dos valores de esa toma, y llevan la etiqueta <span class="k" style="font-size:12px;padding:1px 5px">auto</span> y borde discontinuo. No se pueden escribir a mano: si el diferencial está mal, corrige el valor de antes o de después de filtro. También se comparan con su rango y pueden salir en rojo.</p>
+  <p>Al final de la lista de cilindros, la app muestra para cada toma la <b>diferencia entre cilindros</b> y la <b>media de los cilindros</b>, como ayuda. La casilla «Media motor» de la ficha se rellena a mano.</p>
+</section>
+
+<section class="card" id="obs">
+  <h2><span class="n">9</span>Observaciones</h2>
+  <div class="split">
+    <div>
+      <p>Igual que en la ficha de papel, hay sitio para observaciones en varios niveles:</p>
+      <ul>
+        <li><b>Por pestaña:</b> al final de Arranque, Alternador, Motor 1, Motor 2 y Vibraciones hay un cuadro de observaciones de ese apartado.</li>
+        <li><b>Por tiempo:</b> el parcial, el total y la inercia tienen su propia casilla de observaciones debajo, como la columna OBSERVAC. de la ficha.</li>
+        <li><b>Generales:</b> en la pestaña Fugas.</li>
+      </ul>
+      <h3>Fuera de rango (automático)</h3>
+      <p>En las observaciones de cada motor aparece un recuadro rojo que <b>se escribe solo</b> con todo lo que está fuera de rango: parámetro, toma, valor y rango normal. Por ejemplo: «Presión aceite antes filtro (30 min): 8,1 kg/cm² · normal 6,1 a 7,8 kg/cm²».</p>
+      <ul>
+        <li>No hay que copiar nada: la lista se actualiza sola al escribir.</li>
+        <li>Si corriges un valor y vuelve al rango, <b>su línea desaparece</b>. Así no se queda apuntado un error que ya no existe.</li>
+        <li>Lo que tú escribes en el cuadro de texto <b>no se toca</b>. Úsalo para explicar lo que veas (lectura repetida, causa, a quién se comunicó…).</li>
+        <li>La misma lista sale en el <b>Excel</b>, en «Copiar resumen» y como aviso en la lista de PV.</li>
+      </ul>
+    </div>
+    <figure><img src="ayuda/8-avisos.jpg" alt="Recuadro rojo Fuera de rango automático en las observaciones del motor 1, con tres avisos y una nota escrita a mano" width="412" height="915" loading="lazy"><figcaption>Avisos automáticos y, debajo, la nota escrita a mano.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="exportar">
+  <h2><span class="n">10</span>Exportar y enviar los datos</h2>
+  <div class="split">
+    <div>
+      <p>Dentro de cualquier PV, pulsa <span class="k">Excel</span> (arriba) o <span class="k pri">Exportar Excel</span> (pestaña Fugas).</p>
+      <ul>
+        <li>Se abre el menú <b>Compartir</b> del móvil: elige <b>Gmail / Outlook / Correo</b> y el Excel va adjunto al correo. También puedes mandarlo por otras apps o guardarlo en Archivos o Drive.</li>
+        <li>Si el aparato no tiene ese menú (por ejemplo, en un ordenador), el fichero se <b>descarga</b> y lo adjuntas tú.</li>
+        <li>El fichero se llama, por ejemplo, <b>PV_G1_A_2026-11-20.xlsx</b> (grupo, diésel y fecha).</li>
+      </ul>
+      <h3>Qué lleva el Excel</h3>
+      <div class="tablewrap"><table>
+        <tr><th>Hoja</th><th>Contenido</th></tr>
+        <tr><td>PV</td><td>Grupo, diésel, fecha, nº OT y observaciones generales.</td></tr>
+        <tr><td>Arranque</td><td>Compresores, horas, todos los tiempos y sus observaciones.</td></tr>
+        <tr><td>Alternador</td><td>Inicial, 30 y 60 min.</td></tr>
+        <tr><td>Motor 1 SH / Motor 2 SIH</td><td>Parámetros y cilindros con las tres tomas, el rango de referencia, las observaciones y la lista de fuera de rango.</td></tr>
+        <tr><td>Vibraciones</td><td>Vertical, horizontal y axial por punto.</td></tr>
+        <tr><td>Fugas</td><td>Pérdidas de gasoil de cada motor (ml).</td></tr>
+      </table></div>
+      <p><span class="k">Copiar resumen</span> (pestaña Fugas) copia un texto con los datos rellenados, para pegarlo en un correo o mensaje.</p>
+      <div class="note warn">El Excel sale de tu móvil y va donde lo mandes. Envíalo solo por los canales que se usen en el trabajo para estos datos.</div>
+    </div>
+    <figure><img src="ayuda/9-exportar.jpg" alt="Pestaña Fugas con recogida de fugas, observaciones generales y los botones Exportar Excel, Copiar resumen y Eliminar este PV" width="412" height="915" loading="lazy"><figcaption>Pestaña Fugas: exportar y cerrar el PV.</figcaption></figure>
+  </div>
+</section>
+
+<section class="card" id="copia">
+  <h2><span class="n">11</span>Dónde se guardan los datos, copias y otro aparato</h2>
+  <ul>
+    <li>Los PV se guardan <b>solo en el aparato</b> donde los apuntas. No se suben a internet ni se comparten con nadie.</li>
+    <li>Por eso <b>no se sincronizan</b>: lo que apuntas en el móvil no aparece en la tablet, y cada compañero tiene sus propios PV.</li>
+    <li>Si <b>borras los datos del navegador</b> o desinstalas la app, se pierden.</li>
+  </ul>
+  <h3>Hacer una copia de seguridad</h3>
+  <ol>
+    <li>En la pantalla de inicio, sección <b>Datos y copia</b>, pulsa <span class="k">Hacer copia</span>.</li>
+    <li>Se genera un fichero <b>copia_PV_fecha.json</b> con todos tus PV. Guárdalo o envíatelo.</li>
+  </ol>
+  <h3>Recuperar o pasar los PV a otro aparato</h3>
+  <ol>
+    <li>Instala la app en el otro aparato.</li>
+    <li>Pasa allí el fichero de copia (correo, Drive…).</li>
+    <li>En la pantalla de inicio, pulsa <span class="k">Restaurar copia</span> y elige el fichero.</li>
+  </ol>
+  <p>Al restaurar, los PV se <b>suman</b> a los que ya hay. Si un PV está en los dos sitios, se queda la versión más reciente. Solo se aceptan copias hechas con esta app.</p>
+  <div class="note">Haz una copia de vez en cuando, y siempre antes de cambiar de móvil o borrar datos del navegador.</div>
+</section>
+
+<section class="card" id="faq">
+  <h2><span class="n">12</span>Problemas frecuentes</h2>
+  <dl class="faq">
+    <dt>No me aparece la opción de instalar.</dt>
+    <dd>En iPhone/iPad tiene que ser Safari. En Android, Chrome, menú ⋮. En aparatos de la empresa puede estar bloqueado: úsala desde el navegador o pregunta a informática.</dd>
+    <dt>Arriba pone «No se puede guardar».</dt>
+    <dd>El navegador no deja guardar (modo incógnito o memoria llena). Sal del modo incógnito o libera espacio. No apuntes datos hasta que ponga «Guardado».</dd>
+    <dt>He cerrado la app a mitad de prueba.</dt>
+    <dd>No pasa nada: los datos están guardados y los cronómetros siguen contando. Vuelve a abrir el PV desde la lista.</dd>
+    <dt>Me he equivocado de grupo o diésel al crear el PV.</dt>
+    <dd>Crea uno nuevo en el diésel correcto y elimina el equivocado (dos toques en Eliminar).</dd>
+    <dt>Un valor sale en rojo y creo que está bien.</dt>
+    <dd>Comprueba que lo has escrito en la columna correcta y con la coma en su sitio. El rojo solo compara con el rango de la ficha; si la lectura es correcta, déjala y explícalo en observaciones.</dd>
+    <dt>El diferencial no se rellena.</dt>
+    <dd>Faltan el valor de antes o el de después de filtro de esa misma toma.</dd>
+    <dt>Al pulsar Excel no pasa nada.</dt>
+    <dd>Espera un par de segundos: el móvil tiene que abrir el menú Compartir. Si sigue sin salir, cierra la app del todo y vuelve a abrirla.</dd>
+    <dt>Dos compañeros apuntan el mismo PV.</dt>
+    <dd>Cada uno lo tiene en su aparato y no se juntan solos. Acordad quién lo apunta, o que uno mande su Excel.</dd>
+  </dl>
+</section>
+
+</main>
+<footer class="wrap">Las capturas de esta guía llevan datos de ejemplo.</footer>
+</body>
+</html>
