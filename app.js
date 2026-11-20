@@ -2,7 +2,7 @@
   "use strict";
   // ---------- Esquema de la ficha ----------
   var COLS = ["Inicial", "30 min", "60 min"];
-  function R(k, l, u, o) { o = o || {}; return { k: k, l: l, u: u || "", lo: o.lo, hi: o.hi, ref: o.ref || "", panel: !!o.panel }; }
+  function R(k, l, u, o) { o = o || {}; return { k: k, l: l, u: u || "", lo: o.lo, hi: o.hi, ref: o.ref || "", panel: !!o.panel, calc: o.calc }; }
 
   var ALT = [
     R("kw", "Potencia", "kW", { panel: true }),
@@ -15,7 +15,7 @@
   var MOTOR = [
     R("paa", "Presión aceite antes filtro", "kg/cm²", { lo: 6.1, hi: 7.8, ref: "6,1 a 7,8" }),
     R("pad", "Presión aceite después de filtro", "kg/cm²", { lo: 5.8, hi: 7.4, ref: "5,8 a 7,4" }),
-    R("pda", "Presión diferencial aceite", "kg/cm²", { hi: 0.6, ref: "< 0,6" }),
+    R("pda", "Presión diferencial aceite", "kg/cm²", { hi: 0.6, ref: "< 0,6", calc: ["paa", "pad"] }),
     R("taa", "Temp. aceite antes de cambiador", "°C"),
     R("tad", "Temp. aceite después de cambiador", "°C", { lo: 50, hi: 70, ref: "50 a 70" }),
     R("pwa", "Presión agua alta temperatura", "kg/cm²", { lo: 3.4, hi: 5, ref: "3,4 a 5" }),
@@ -24,7 +24,7 @@
     R("twb", "Temp. agua baja temperatura", "°C", { hi: 45, ref: "≤ 45" }),
     R("pga", "Presión gasoil antes filtro", "kg/cm²"),
     R("pgd", "Presión gasoil después filtro", "kg/cm²", { lo: 2, hi: 4.5, ref: "2 a 4,5" }),
-    R("pdg", "Presión diferencial gasoil", "kg/cm²", { hi: 1, ref: "< 1" }),
+    R("pdg", "Presión diferencial gasoil", "kg/cm²", { hi: 1, ref: "< 1", calc: ["pga", "pgd"] }),
     R("pas", "Presión aire sobrealimentación", "kg/cm²", { lo: 0.9, hi: 1.4, ref: "0,9 a 1,4" }),
     R("tava", "Temp. aire admisión lado A (volante)", "°C"),
     R("tadA", "Temp. aire admisión lado A (distribución)", "°C"),
@@ -187,7 +187,7 @@
   function inp(k, o) {
     o = o || {};
     return '<input type="text" inputmode="' + (o.mode || "decimal") + '" autocomplete="off" enterkeyhint="next" id="f_' + k.replace(/\./g, "_") + '" data-k="' + k + '"' + (o.r ? ' data-r="' + o.r + '"' : "") +
-      ' placeholder="' + esc(o.ph || "") + '" aria-label="' + esc(o.al || "") + '" value="' + esc(val(k)) + '"' + (o.cls ? ' class="' + o.cls + '"' : "") + ">";
+      ' placeholder="' + esc(o.ph || "") + '" aria-label="' + esc(o.al || "") + '" value="' + esc(val(k)) + '"' + (o.cls ? ' class="' + o.cls + '"' : "") + (o.ro ? ' readonly tabindex="-1"' : "") + ">";
   }
   function obsIn(k) { return '<input type="text" class="obsin full" autocomplete="off" id="f_obs_' + k.replace(/\./g, "_") + '" data-k="obs.' + k + '" placeholder="Observaciones" aria-label="Observaciones" value="' + esc(val("obs." + k)) + '">'; }
   function obsBox(k, label) { return '<section class="card"><h3>Observaciones' + (label ? " · " + label : "") + '</h3><div class="auto" id="auto_' + k + '" hidden></div><textarea id="obs_' + k + '" data-k="obs.' + k + '" aria-label="Observaciones">' + esc(val("obs." + k)) + "</textarea></section>"; }
@@ -195,9 +195,9 @@
     var cells = "";
     for (var c = 0; c < 3; c++) {
       var k = prefix + "." + r.k + "." + c;
-      cells += inp(k, { ph: ["Ini", "30", "60"][c], al: r.l + " " + COLS[c], cls: c === 0 ? "" : flag(r, val(k)), r: prefix + "|" + idx });
+      cells += inp(k, { ph: ["Ini", "30", "60"][c], al: r.l + " " + COLS[c], cls: (c === 0 ? "" : flag(r, val(k))) + (r.calc ? " calc" : ""), ro: !!r.calc, r: prefix + "|" + idx });
     }
-    return '<div class="row"><div class="rl"><div class="n">' + esc(r.l) + (r.panel ? "<em>panel</em>" : "") + "</div>" + (r.ref ? '<span class="ref">Normal ' + esc(r.ref) + (r.u ? " " + esc(r.u) : "") + "</span>" : "") +
+    return '<div class="row"><div class="rl"><div class="n">' + esc(r.l) + (r.panel ? "<em>panel</em>" : "") + (r.calc ? "<em>auto</em>" : "") + "</div>" + (r.ref ? '<span class="ref">Normal ' + esc(r.ref) + (r.u ? " " + esc(r.u) : "") + "</span>" : "") +
       '</div><div class="rl"><span class="u">' + esc(r.u) + '</span></div><div class="cols c3">' + cells + "</div></div>";
   }
   function head3() { return '<div class="colhead">' + COLS.map(function (c, i) { return "<span>" + c + (i === 0 ? "<br><small>sin rango</small>" : "") + "</span>"; }).join("") + "</div>"; }
@@ -288,6 +288,20 @@
     el.hidden = !L.length;
     el.innerHTML = L.length ? "<b>Fuera de rango (automático)</b>" + L.map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") : "";
   }
+  // Presión diferencial = antes de filtro − después de filtro (aceite y gasoil), por columna.
+  function fmtNum(x) { return String(Math.round(x * 100) / 100).replace(".", ","); }
+  function recalc(p, c) {
+    var changed = false;
+    MOTOR.forEach(function (r) {
+      if (!r.calc) return;
+      var a = num(val(p + "." + r.calc[0] + "." + c)), b = num(val(p + "." + r.calc[1] + "." + c)), k = p + "." + r.k + "." + c;
+      var nv = isNaN(a) || isNaN(b) ? "" : fmtNum(a - b);
+      if (nv !== val(k)) { if (nv) cur.v[k] = nv; else delete cur.v[k]; changed = true; }
+      var el = document.getElementById("f_" + k.replace(/\./g, "_"));
+      if (el) { el.value = nv; el.classList.toggle("bad", c > 0 && flag(r, nv) === "bad"); }
+    });
+    if (changed) touch();
+  }
   function spread(p) {
     var el = $("#spread_" + p); if (!el) return;
     var out = [];
@@ -340,6 +354,7 @@
       if (t.dataset.r) {
         var pr = t.dataset.r.split("|"), pre = pr[0], idx = +pr[1];
         var row = pre === "alt" ? ALT[idx] : (pre.slice(-1) === "c" ? CYL[idx] : MOTOR[idx]);
+        if (pre === "m1" || pre === "m2") recalc(pre, +t.dataset.k.split(".").pop());
         t.classList.toggle("bad", !/\.0$/.test(t.dataset.k) && flag(row, t.value) === "bad");
         if (pre === "m1c") spread("m1"); if (pre === "m2c") spread("m2");
         if (/^m[12]c?$/.test(pre)) autoObs(pre.slice(0, 2));
@@ -353,7 +368,7 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.dataset && e.target.dataset.k) {
       e.preventDefault();
-      var all = Array.prototype.slice.call(document.querySelectorAll("input[data-k]")), n = all[all.indexOf(e.target) + 1];
+      var all = Array.prototype.slice.call(document.querySelectorAll("input[data-k]:not([readonly])")), n = all[all.indexOf(e.target) + 1];
       if (n) n.focus();
     }
   });
