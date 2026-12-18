@@ -1,7 +1,7 @@
 // Funcionamiento sin conexión. Al publicar cambios, sube el número de versión.
-const CACHE = "toma-pv-v8";
+const CACHE = "toma-pv-v9";
 const ASSETS = [
-  "./", "index.html", "app.js", "ayuda.html",
+  "./", "index.html", "app.js", "ayuda.html", "seguridad.html",
   "ayuda/1-inicio.jpg", "ayuda/3-lista.jpg", "ayuda/4-ficha.jpg", "ayuda/5-cronometro.jpg", "ayuda/6-tiempos.jpg", "ayuda/7-motor.jpg", "ayuda/8-avisos.jpg", "ayuda/9-exportar.jpg", "manifest.webmanifest", "vendor/xlsx.full.min.js",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
   "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-500-normal.woff2",
@@ -36,7 +36,7 @@ self.addEventListener("fetch", (e) => {
   }
   // app.js y la guía: primero la red (para que los cambios lleguen ya); sin cobertura, la copia guardada.
   const path = new URL(req.url).pathname;
-  if (/\/(app\.js|ayuda\.html)$/.test(path)) {
+  if (/\/(app\.js|ayuda\.html|seguridad\.html)$/.test(path)) {
     e.respondWith(fetch(req).then((res) => { if (res.ok) { const c = res.clone(); caches.open(CACHE).then((k) => k.put(req, c)); } return res; }).catch(() => caches.match(req, { ignoreSearch: true })));
     return;
   }

@@ -115,7 +115,7 @@ a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
     <li><a href="#auto"><span>8</span>Valores automáticos</a></li>
     <li><a href="#obs"><span>9</span>Observaciones</a></li>
     <li><a href="#exportar"><span>10</span>Exportar y enviar</a></li>
-    <li><a href="#copia"><span>11</span>Copia y otro aparato</a></li>
+    <li><a href="#copia"><span>11</span>PIN, datos y copias</a></li>
     <li><a href="#faq"><span>12</span>Problemas frecuentes</a></li>
   </ul>
 </section>
@@ -346,25 +346,37 @@ a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
 </section>
 
 <section class="card" id="copia">
-  <h2><span class="n">11</span>Dónde se guardan los datos, copias y otro aparato</h2>
+  <h2><span class="n">11</span>PIN, dónde se guardan los datos y copias</h2>
   <ul>
     <li>Los PV se guardan <b>solo en el aparato</b> donde los apuntas. No se suben a internet ni se comparten con nadie.</li>
     <li>Por eso <b>no se sincronizan</b>: lo que apuntas en el móvil no aparece en la tablet, y cada compañero tiene sus propios PV.</li>
     <li>Si <b>borras los datos del navegador</b> o desinstalas la app, se pierden.</li>
   </ul>
+  <h3>El PIN</h3>
+  <ul>
+    <li>La primera vez que abres la app te pide <b>crear un PIN</b> de 6 a 12 cifras. Mejor 8 o más, y que no sea 123456 ni tu fecha de nacimiento.</li>
+    <li>Los PV se guardan <b>cifrados</b> con ese PIN. Sin él, nadie puede leerlos, ni siquiera copiando los ficheros del móvil.</li>
+    <li>La app se <b>bloquea sola</b> tras 10 minutos sin tocarla, o si vuelves a ella después de más de 2 minutos en otra app. También puedes pulsar <span class="k">Bloquear ahora</span> en la pantalla de inicio. Lo que estabas apuntando queda guardado.</li>
+    <li>Tras 5 PIN incorrectos, la app obliga a esperar, y cada fallo más alarga la espera (hasta 15 minutos).</li>
+    <li>Para cambiarlo: pantalla de inicio, sección <b>Seguridad</b>, <span class="k">Cambiar PIN</span>.</li>
+  </ul>
+  <div class="note warn"><b>Si olvidas el PIN, los PV de ese aparato no se pueden recuperar.</b> Nadie puede: ni tú, ni quien hizo la app. La única salida es <span class="k">He olvidado el PIN</span>, que borra todo y empieza de cero. Por eso conviene hacer copias.</div>
   <h3>Hacer una copia de seguridad</h3>
   <ol>
     <li>En la pantalla de inicio, sección <b>Datos y copia</b>, pulsa <span class="k">Hacer copia</span>.</li>
-    <li>Se genera un fichero <b>copia_PV_fecha.json</b> con todos tus PV. Guárdalo o envíatelo.</li>
+    <li>Se genera un fichero <b>copia_PV_fecha.json</b> con todos tus PV, <b>cifrado</b> con tu PIN. Guárdalo o envíatelo.</li>
   </ol>
   <h3>Recuperar o pasar los PV a otro aparato</h3>
   <ol>
     <li>Instala la app en el otro aparato.</li>
     <li>Pasa allí el fichero de copia (correo, Drive…).</li>
     <li>En la pantalla de inicio, pulsa <span class="k">Restaurar copia</span> y elige el fichero.</li>
+    <li>Te pide el <b>PIN del aparato donde se hizo la copia</b> (el que tenías en ese momento).</li>
   </ol>
   <p>Al restaurar, los PV se <b>suman</b> a los que ya hay. Si un PV está en los dos sitios, se queda la versión más reciente. Solo se aceptan copias hechas con esta app.</p>
   <div class="note">Haz una copia de vez en cuando, y siempre antes de cambiar de móvil o borrar datos del navegador.</div>
+  <div class="note warn">El <b>Excel que exportas no va cifrado</b>: cualquiera que lo reciba puede abrirlo. Mándalo solo al correo de trabajo y a quien corresponda.</div>
+  <p>Más detalle técnico en <a href="seguridad.html">Cómo protege los datos esta app</a>.</p>
 </section>
 
 <section class="card" id="faq">

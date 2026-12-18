@@ -1,5 +1,6 @@
 (function () {
   "use strict";
+  if (window.top !== window.self) { document.body.textContent = "Esta app no se puede abrir dentro de otra página."; return; }
   // ---------- Esquema de la ficha ----------
   var COLS = ["Inicial", "30 min", "60 min"];
   function R(k, l, u, o) { o = o || {}; return { k: k, l: l, u: u || "", lo: o.lo, hi: o.hi, ref: o.ref || "", panel: !!o.panel, calc: o.calc }; }
@@ -77,11 +78,64 @@
     Object.keys(src).forEach(function (k) { if (KEY_RE.test(k) && (typeof src[k] === "string" || typeof src[k] === "number")) v[k] = String(src[k]).slice(0, 2000); });
     return { grupo: g, diesel: dz, fecha: f, ot: String(p.ot == null ? "" : p.ot).slice(0, 40), obs: String(p.obs == null ? "" : p.obs).slice(0, 5000), v: Object.assign({}, v), updated: Number(p.updated) || 0 };
   }
-  function lsGet(id) { if (!ID_RE.test(id)) return null; try { return clean(JSON.parse(localStorage.getItem("gde_" + id) || "null")); } catch (e) { return null; } }
-  var storageOk = true;
-  function lsSet(id, o) { try { localStorage.setItem("gde_" + id, JSON.stringify(o)); storageOk = true; } catch (e) { storageOk = false; } }
-  function lsDel(id) { try { localStorage.removeItem("gde_" + id); } catch (e) {} }
-  function lsAll() { var o = {}; try { for (var j = 0; j < localStorage.length; j++) { var k = localStorage.key(j); if (k.indexOf("gde_") === 0 && ID_RE.test(k.slice(4))) { var d = null; try { d = clean(JSON.parse(localStorage.getItem(k))); } catch (e2) {} if (d) o[k.slice(4)] = d; } } } catch (e) {} return o; }
+  // ---------- Almacén cifrado ----------
+  // Los PV viven descifrados solo en memoria (store) mientras la app está desbloqueada.
+  // En el aparato se guardan cifrados con AES-256-GCM; la clave sale del PIN (PBKDF2-SHA-256)
+  // y nunca se guarda. Claves en localStorage: gdx_meta (sal + verificador), gdx_fails
+  // (intentos fallidos), gdv_<id> (cada PV cifrado). gde_<id> = formato antiguo sin cifrar.
+  var storageOk = true, vkey = null, vmeta = null, unlocked = false, store = Object.create(null);
+  var ITER = 600000, TE = new TextEncoder(), TD = new TextDecoder();
+  function b64(buf) { var x = "", u = new Uint8Array(buf); for (var j = 0; j < u.length; j++) x += String.fromCharCode(u[j]); return btoa(x); }
+  function unb64(t) { var x = atob(String(t)), u = new Uint8Array(x.length); for (var j = 0; j < x.length; j++) u[j] = x.charCodeAt(j); return u; }
+  function lsRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsKeys(prefix) { var o = []; try { for (var j = 0; j < localStorage.length; j++) { var k = localStorage.key(j); if (k && k.indexOf(prefix) === 0) o.push(k); } } catch (e) {} return o; }
+  function deriveKey(pin, salt, iter) {
+    return crypto.subtle.importKey("raw", TE.encode(pin), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    });
+  }
+  function encObj(key, obj, aad) {
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv, additionalData: TE.encode(aad) }, key, TE.encode(JSON.stringify(obj))).then(function (ct) { return { iv: b64(iv), ct: b64(ct) }; });
+  }
+  function decObj(key, box, aad) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv), additionalData: TE.encode(aad) }, key, unb64(box.ct)).then(function (pt) { return JSON.parse(TD.decode(pt)); });
+  }
+  function readMeta() { try { var m = JSON.parse(lsRaw("gdx_meta") || "null"); return m && m.salt && m.check && m.iter ? m : null; } catch (e) { return null; } }
+  // Guardado cifrado en cola: cada PV se escribe en orden y la última versión gana.
+  var pq = Promise.resolve(), pending = Object.create(null);
+  function persist(id) {
+    pending[id] = true;
+    pq = pq.then(function () {
+      if (!pending[id] || !vkey) return; delete pending[id];
+      var d = store[id];
+      if (!d) { try { localStorage.removeItem("gdv_" + id); localStorage.removeItem("gde_" + id); } catch (e) {} return; }
+      return encObj(vkey, d, "gdv_" + id).then(function (box) {
+        try { localStorage.setItem("gdv_" + id, JSON.stringify(box)); localStorage.removeItem("gde_" + id); storageOk = true; }
+        catch (e) { storageOk = false; setStatus("No se puede guardar", true); }
+      });
+    }).catch(function () { storageOk = false; setStatus("Error al cifrar", true); });
+    return pq;
+  }
+  function lsGet(id) { return ID_RE.test(id) && store[id] ? JSON.parse(JSON.stringify(store[id])) : null; }
+  function lsSet(id, o) { if (!unlocked || !ID_RE.test(id)) return; var c = clean(o); if (!c) return; store[id] = c; persist(id); }
+  function lsDel(id) { delete store[id]; persist(id); }
+  function lsAll() { var o = {}; Object.keys(store).forEach(function (k) { o[k] = store[k]; }); return o; }
+  function legacyAll() { var o = {}; lsKeys("gde_").forEach(function (k) { var id = k.slice(4); if (!ID_RE.test(id)) return; try { var d = clean(JSON.parse(lsRaw(k))); if (d) o[id] = d; } catch (e) {} }); return o; }
+  // Carga y descifra todos los PV; pasa al formato cifrado lo que quede sin cifrar.
+  function loadVault() {
+    store = Object.create(null);
+    var keys = lsKeys("gdv_");
+    return Promise.all(keys.map(function (k) {
+      var id = k.slice(4); if (!ID_RE.test(id)) return null;
+      var box; try { box = JSON.parse(lsRaw(k)); } catch (e) { return null; }
+      return decObj(vkey, box, k).then(function (d) { var c = clean(d); if (c) store[id] = c; }, function () { /* manipulado o ilegible: se ignora */ });
+    })).then(function () {
+      var old = legacyAll();
+      Object.keys(old).forEach(function (id) { if (!store[id] || (old[id].updated || 0) > (store[id].updated || 0)) store[id] = old[id]; persist(id); });
+      return pq;
+    });
+  }
   function allDocs() { return dbReady ? dbDocs : lsAll(); }
   function gTag(g) { return g === 1 ? "I" : "II"; }
   function fmtDate(f) { return f.split("-").reverse().join("/"); }
@@ -120,6 +174,7 @@
     else if ((m = /^pv-([0-9a-f]+)$/.exec(h))) view = { n: "pv", id: unhex(m[1]) };
     else view = { n: "home" };
     cur = null;
+    if (!unlocked) return renderLock();
     if (view.n === "pv") openPV(view.id);
     render();
     window.scrollTo(0, 0);
@@ -156,6 +211,7 @@
   function count(g, d) { var n = 0, ds = allDocs(); Object.keys(ds).forEach(function (k) { if (ds[k].grupo === g && (!d || ds[k].diesel === d)) n++; }); return n; }
   function plural(n) { return n + (n === 1 ? " PV" : " PV"); }
   function render() {
+    if (!unlocked) return renderLock();
     head();
     var m = $("#main");
     if (view.n === "home") {
@@ -449,7 +505,6 @@
   // ---------- Arranque ----------
   window.addEventListener("hashchange", route);
   setInterval(tick, 100);
-  route();
   // ---------- App instalable: guardar ficheros, copias, instalación ----------
   var XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   function download(name, blob) {
@@ -471,22 +526,39 @@
   function backupAll() {
     var o = lsAll(), n = Object.keys(o).length;
     if (!n) { toast("No hay PV que copiar"); return; }
-    saveFile("copia_PV_" + today() + ".json", new Blob([JSON.stringify({ app: "toma-pv", version: 1, pvs: o }, null, 1)], { type: "application/json" }));
+    if (!vkey || !vmeta) return;
+    encObj(vkey, { pvs: o }, "toma-pv-copia").then(function (box) {
+      var file = { app: "toma-pv", version: 2, cifrado: "AES-256-GCM / PBKDF2-SHA-256", salt: vmeta.salt, iter: vmeta.iter, iv: box.iv, ct: box.ct };
+      saveFile("copia_PV_" + today() + ".json", new Blob([JSON.stringify(file)], { type: "application/json" }));
+    }, function () { toast("No se pudo cifrar la copia"); });
+  }
+  function mergePVs(pvs) {
+    var n = 0;
+    Object.keys(pvs).forEach(function (id) {
+      if (!ID_RE.test(id)) return;
+      var p = clean(pvs[id]); if (!p) return;
+      var mine = lsGet(id);
+      if (!mine || (p.updated || 0) > (mine.updated || 0)) { lsSet(id, p); n++; }
+    });
+    pq.then(function () { toast(storageOk ? (n ? "Restaurados " + n + " PV" : "Ya tenías todos esos PV") : "No hay espacio para guardar"); render(); });
   }
   function restore(file) {
+    if (file.size > 20 * 1024 * 1024) { toast("Ese fichero es demasiado grande"); return; }
     var r = new FileReader();
     r.onload = function () {
       var data; try { data = JSON.parse(r.result); } catch (e) { toast("Ese fichero no es una copia válida"); return; }
+      if (data && data.version === 2 && data.salt && data.iv && data.ct) {
+        var iter = Math.min(Math.max(Number(data.iter) || ITER, 100000), 5000000);
+        askPin("PIN de la copia", "Escribe el PIN del aparato donde se hizo la copia.", false).then(function (pin) {
+          if (pin == null) return;
+          toast("Descifrando…");
+          deriveKey(pin, unb64(data.salt), iter).then(function (k) { return decObj(k, data, "toma-pv-copia"); })
+            .then(function (o) { if (!o || typeof o.pvs !== "object") throw 0; mergePVs(o.pvs); }, function () { toast("PIN incorrecto o copia dañada"); });
+        });
+        return;
+      }
       var pvs = data && data.pvs; if (!pvs || typeof pvs !== "object") { toast("Ese fichero no es una copia válida"); return; }
-      var n = 0;
-      Object.keys(pvs).forEach(function (id) {
-        if (!ID_RE.test(id)) return;
-        var p = clean(pvs[id]); if (!p) return;
-        var mine = lsGet(id);
-        if (!mine || (p.updated || 0) > (mine.updated || 0)) { lsSet(id, p); n++; }
-      });
-      toast(storageOk ? (n ? "Restaurados " + n + " PV" : "Ya tenías todos esos PV") : "No hay espacio para guardar");
-      render();
+      mergePVs(pvs); // copia antigua sin cifrar
     };
     r.readAsText(file);
   }
@@ -504,6 +576,9 @@
       '<section class="card"><h3>Datos y copia</h3>' + inst +
       '<p class="note">Los PV se guardan solo en este aparato y la app funciona sin cobertura. Haz una copia de vez en cuando: si borras los datos del navegador o desinstalas la app, se pierden. La copia también sirve para pasar los PV a otro aparato.</p>' +
       '<div class="actions" style="justify-content:flex-start"><button class="btn" type="button" id="btnBackup">Hacer copia</button><button class="btn" type="button" id="btnRestore">Restaurar copia</button></div>' +
+      '</section><section class="card"><h3>Seguridad</h3><p class="note">Los PV están cifrados en este aparato con tu PIN. La app se bloquea sola tras 10 minutos sin usarla. La copia de seguridad también va cifrada: para restaurarla hace falta el PIN del aparato donde se hizo.</p>' +
+      '<div class="actions" style="justify-content:flex-start"><button class="btn pri" type="button" id="btnLock">Bloquear ahora</button><button class="btn" type="button" id="btnPin">Cambiar PIN</button><button class="btn danger" type="button" id="btnWipe">Borrar todos los datos</button></div>' +
+      '<p class="note" style="margin-top:10px"><a href="seguridad.html">Cómo protege los datos esta app</a></p>' +
       '<input type="file" id="fileImp" accept=".json,application/json" hidden></section>';
   }
   document.addEventListener("click", function (e) {
@@ -519,9 +594,20 @@
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferredPrompt = e; if (view.n === "home") render(); });
   window.addEventListener("appinstalled", function () { deferredPrompt = null; toast("App instalada"); if (view.n === "home") render(); });
   // Si otra pestaña o la app instalada cambia los datos, refresca las listas
-  window.addEventListener("storage", function (e) { if (e.key && e.key.indexOf("gde_") === 0 && view.n !== "pv") render(); });
+  window.addEventListener("storage", function (e) {
+    if (!e.key || !unlocked) return;
+    if (e.key === "gdx_meta" || e.key === null) { lockNow(); return; } // PIN cambiado o datos borrados en otra pestaña
+    if (e.key.indexOf("gdv_") !== 0) return;
+    var id = e.key.slice(4); if (!ID_RE.test(id)) return;
+    if (!e.newValue) { delete store[id]; if (view.n !== "pv") render(); return; }
+    var box; try { box = JSON.parse(e.newValue); } catch (x) { return; }
+    decObj(vkey, box, e.key).then(function (d) { var c = clean(d); if (c) { store[id] = c; if (view.n !== "pv") render(); } }, function () {});
+  });
   // Guarda lo pendiente al salir o al pasar la app a segundo plano
-  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && cur) lsSet(cur.id, payload()); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); if (cur) lsSet(cur.id, payload()); }
+    else if (unlocked && hiddenAt && Date.now() - hiddenAt > HIDDEN_LOCK_MS) lockNow();
+  });
 
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
@@ -529,10 +615,140 @@
     var hadController = !!navigator.serviceWorker.controller, reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (!hadController || reloaded) { hadController = true; return; }
-      reloaded = true; if (cur) lsSet(cur.id, payload()); location.reload();
+      reloaded = true; if (cur) lsSet(cur.id, payload()); pq.then(function () { location.reload(); });
     });
   }
+  // ---------- PIN y bloqueo ----------
+  var IDLE_LOCK_MS = 10 * 60 * 1000, HIDDEN_LOCK_MS = 2 * 60 * 1000, lastAct = Date.now(), hiddenAt = 0, wipeArmed = 0;
+  var PIN_RE = /^\d{6,12}$/;
+  ["pointerdown", "keydown", "input", "scroll"].forEach(function (ev) { document.addEventListener(ev, function () { lastAct = Date.now(); }, { passive: true, capture: true }); });
+  setInterval(function () { if (unlocked && Date.now() - lastAct > IDLE_LOCK_MS) lockNow(); }, 15000);
+  function fails() { try { var f = JSON.parse(lsRaw("gdx_fails") || "null"); return f && typeof f.n === "number" ? f : { n: 0, until: 0 }; } catch (e) { return { n: 0, until: 0 }; } }
+  function setFails(f) { try { if (f.n) localStorage.setItem("gdx_fails", JSON.stringify(f)); else localStorage.removeItem("gdx_fails"); } catch (e) {} }
+  function lockNow() {
+    if (!unlocked) return;
+    if (cur) lsSet(cur.id, payload());
+    unlocked = false; cur = null; clearTimeout(timer); timer = null;
+    renderLock();
+    pq.then(function () { if (!unlocked) { vkey = null; store = Object.create(null); } });
+  }
+  function lockHead(t) { $("#head").innerHTML = '<div class="bar"><div class="ttl">Toma de datos PV<small>' + esc(t) + "</small></div></div>"; }
+  function renderLock(msg) {
+    vmeta = readMeta();
+    var first = !vmeta, f = fails(), wait = Math.max(0, f.until - Date.now());
+    lockHead(first ? "Primer uso" : "Bloqueada");
+    $("#main").innerHTML = '<section class="card lock"><h2>' + (first ? "Crea tu PIN" : "Introduce tu PIN") + "</h2>" +
+      (first ? '<p class="note">Los datos de los PV se guardan <b>cifrados</b> en este aparato y solo se abren con tu PIN. Usa de 6 a 12 cifras (mejor 8 o más) y no lo compartas.</p><p class="note"><b>Si olvidas el PIN, los PV de este aparato no se pueden recuperar.</b> Haz copias de seguridad de vez en cuando.</p>' : '<p class="note">La app se bloquea sola tras 10 minutos sin usarla o al volver de otra app pasados 2 minutos.</p>') +
+      '<form id="pinForm" autocomplete="off"><label class="lbl" for="pin1">' + (first ? "PIN nuevo" : "PIN") + '</label><input type="password" id="pin1" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off"' + (wait ? " disabled" : "") + ">" +
+      (first ? '<label class="lbl" for="pin2" style="margin-top:12px">Repite el PIN</label><input type="password" id="pin2" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off">' : "") +
+      '<button class="btn pri" type="submit" id="pinGo" style="width:100%;margin-top:14px"' + (wait ? " disabled" : "") + ">" + (first ? "Crear PIN" : "Desbloquear") + "</button></form>" +
+      '<p class="pinmsg" id="pinMsg" role="alert">' + esc(msg || (wait ? "Demasiados intentos. Espera " + Math.ceil(wait / 1000) + " s." : "")) + "</p>" +
+      (first ? "" : '<button class="btn danger" type="button" id="btnForgot" style="width:100%">He olvidado el PIN</button>') + "</section>";
+    if (wait) setTimeout(function () { if (!unlocked) renderLock(); }, Math.min(wait, 1000) + 50);
+    var i1 = $("#pin1"); if (i1 && !wait) setTimeout(function () { try { i1.focus(); } catch (e) {} }, 50);
+  }
+  function pinMsg(t) { var m = $("#pinMsg"); if (m) m.textContent = t; }
+  function unlockWith(key) {
+    vkey = key; unlocked = true; setFails({ n: 0, until: 0 }); lastAct = Date.now();
+    setStatus("Descifrando…");
+    return loadVault().then(function () { setStatus(storageOk ? "Guardado" : "No se puede guardar", !storageOk); route(); });
+  }
+  document.addEventListener("submit", function (e) {
+    if (e.target.id !== "pinForm") return;
+    e.preventDefault();
+    var p1 = $("#pin1").value, go = $("#pinGo");
+    if (!vmeta) {
+      var p2v = $("#pin2").value;
+      if (!PIN_RE.test(p1)) return pinMsg("El PIN tiene que tener de 6 a 12 cifras.");
+      if (/^(\d)\1+$/.test(p1) || "0123456789012".indexOf(p1) >= 0 || "9876543210987".indexOf(p1) >= 0) return pinMsg("Ese PIN es demasiado fácil. Elige otro.");
+      if (p1 !== p2v) return pinMsg("Los dos PIN no coinciden.");
+      go.disabled = true; go.textContent = "Creando…";
+      var salt = crypto.getRandomValues(new Uint8Array(16));
+      deriveKey(p1, salt, ITER).then(function (k) {
+        return encObj(k, "ok", "gdx_meta").then(function (check) {
+          vmeta = { v: 1, salt: b64(salt), iter: ITER, check: check };
+          localStorage.setItem("gdx_meta", JSON.stringify(vmeta));
+          return unlockWith(k);
+        });
+      }).catch(function () { go.disabled = false; go.textContent = "Crear PIN"; pinMsg("No se pudo crear el PIN en este navegador."); });
+      return;
+    }
+    var f = fails(); if (f.until > Date.now()) return renderLock();
+    if (!p1) return pinMsg("Escribe tu PIN.");
+    go.disabled = true; go.textContent = "Comprobando…";
+    deriveKey(p1, unb64(vmeta.salt), vmeta.iter).then(function (k) {
+      return decObj(k, vmeta.check, "gdx_meta").then(function (v) { if (v !== "ok") throw 0; return unlockWith(k); });
+    }).catch(function () {
+      var g = fails(); g.n++; g.until = g.n >= 5 ? Date.now() + Math.min(30000 * Math.pow(2, g.n - 5), 15 * 60000) : 0; setFails(g);
+      renderLock(g.until ? "" : "PIN incorrecto. Te quedan " + (5 - g.n) + " intentos antes de una espera.");
+    });
+  });
+  // Ventana propia para pedir un PIN (copia de seguridad, cambio de PIN)
+  function askPin(title, text, confirm2) {
+    return new Promise(function (resolve) {
+      var ov = document.createElement("div"); ov.className = "modal";
+      ov.innerHTML = '<form class="card" autocomplete="off"><h2>' + esc(title) + '</h2><p class="note">' + esc(text) + '</p><input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="m1" aria-label="PIN">' +
+        (confirm2 ? '<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="m2" aria-label="Repite el PIN" placeholder="Repite el PIN" style="margin-top:10px">' : "") +
+        '<p class="pinmsg" role="alert"></p><div class="actions"><button class="btn" type="button" data-x="1">Cancelar</button><button class="btn pri" type="submit">Aceptar</button></div></form>';
+      document.body.appendChild(ov);
+      var fm = ov.querySelector("form"), m1 = ov.querySelector(".m1"), m2 = ov.querySelector(".m2"), msg = ov.querySelector(".pinmsg");
+      setTimeout(function () { try { m1.focus(); } catch (e) {} }, 50);
+      function done(v) { ov.remove(); resolve(v); }
+      ov.querySelector("[data-x]").addEventListener("click", function () { done(null); });
+      fm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (!PIN_RE.test(m1.value)) { msg.textContent = "El PIN tiene que tener de 6 a 12 cifras."; return; }
+        if (m2 && m1.value !== m2.value) { msg.textContent = "Los dos PIN no coinciden."; return; }
+        done(m1.value);
+      });
+    });
+  }
+  function changePin() {
+    askPin("PIN actual", "Para cambiar el PIN, escribe primero el actual.", false).then(function (old) {
+      if (old == null) return;
+      deriveKey(old, unb64(vmeta.salt), vmeta.iter).then(function (k) { return decObj(k, vmeta.check, "gdx_meta"); }).then(function (v) {
+        if (v !== "ok") throw 0;
+        return askPin("PIN nuevo", "De 6 a 12 cifras. Las copias hechas con el PIN anterior siguen abriéndose con el anterior.", true).then(function (nw) {
+          if (nw == null) return;
+          toast("Cambiando el PIN…");
+          var salt = crypto.getRandomValues(new Uint8Array(16));
+          return pq.then(function () { return deriveKey(nw, salt, ITER); }).then(function (nk) {
+            var ids = Object.keys(store);
+            return Promise.all(ids.map(function (id) { return encObj(nk, store[id], "gdv_" + id); })).then(function (boxes) {
+              return encObj(nk, "ok", "gdx_meta").then(function (check) {
+                var meta = { v: 1, salt: b64(salt), iter: ITER, check: check }, backup = {};
+                ids.forEach(function (id) { backup[id] = lsRaw("gdv_" + id); }); var oldMeta = lsRaw("gdx_meta");
+                try { ids.forEach(function (id, j) { localStorage.setItem("gdv_" + id, JSON.stringify(boxes[j])); }); localStorage.setItem("gdx_meta", JSON.stringify(meta)); }
+                catch (e) { ids.forEach(function (id) { try { if (backup[id] != null) localStorage.setItem("gdv_" + id, backup[id]); } catch (x) {} }); try { localStorage.setItem("gdx_meta", oldMeta); } catch (x) {} throw e; }
+                vkey = nk; vmeta = meta; toast("PIN cambiado");
+              });
+            });
+          });
+        });
+      }).catch(function () { toast("PIN incorrecto o no se pudo cambiar"); });
+    });
+  }
+  function wipeAll() {
+    lsKeys("gdv_").concat(lsKeys("gde_"), lsKeys("gdx_")).forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    vkey = null; vmeta = null; store = Object.create(null); unlocked = false; cur = null; location.hash = ""; renderLock("Datos borrados. Crea un PIN nuevo para empezar.");
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.id === "btnLock") lockNow();
+    else if (b.id === "btnPin") changePin();
+    else if (b.id === "btnForgot" || b.id === "btnWipe") {
+      var now = Date.now();
+      if (!wipeArmed || now - wipeArmed > 5000) { wipeArmed = now; b.textContent = b.id === "btnForgot" ? "Se borrarán TODOS los PV. Toca otra vez para confirmar" : "¿Seguro? Toca otra vez para borrar TODO"; return; }
+      wipeArmed = 0; wipeAll();
+    }
+  });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-  try { localStorage.setItem("gde__test", "1"); localStorage.removeItem("gde__test"); setStatus("Guardado"); } catch (e) { storageOk = false; setStatus("No se puede guardar", true); }
-  render();
+  try { localStorage.setItem("gdx__test", "1"); localStorage.removeItem("gdx__test"); } catch (e) { storageOk = false; }
+  if (!(window.crypto && crypto.subtle && window.isSecureContext)) {
+    lockHead("No disponible");
+    $("#main").innerHTML = '<section class="card"><h2>Navegador no compatible</h2><p class="note">Este navegador no permite cifrar los datos. Abre la app en Chrome o Safari actualizados, desde su dirección https.</p></section>';
+  } else if (!storageOk) {
+    lockHead("No disponible");
+    $("#main").innerHTML = '<section class="card"><h2>No se puede guardar</h2><p class="note">El navegador no deja guardar datos (modo incógnito o memoria llena). Sal del modo incógnito o libera espacio.</p></section>';
+  } else renderLock();
 })();

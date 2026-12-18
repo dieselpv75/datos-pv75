@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seguridad · Toma de datos PV</title>
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b6b57">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url(fonts/barlow-latin-500-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2"); }
+/* Guía: columna de lectura con capturas al lado en pantallas anchas y debajo en el móvil */
+:root {
+  --bg: #e9ede8; --card: #f6f8f4; --ink: #17211c; --mute: #5d6b63; --line: #c5cec6;
+  --acc: #0b6b57; --acc-ink: #ffffff; --bad: #b3261e; --badbg: #f9dedb;
+  --f-disp: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --f-body: "Barlow", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, monospace;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1512; --card: #17201b; --ink: #e4ece6; --mute: #8fa097; --line: #2c3a32; --acc: #3fc2a0; --acc-ink: #04201a; --bad: #ff8a80; --badbg: #3a1b19; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 var(--f-body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header.top { background: var(--acc); color: var(--acc-ink); }
+header.top .wrap { padding-block: 28px 30px; }
+.back { display: inline-block; color: inherit; font: 600 15px/1 var(--f-disp); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; border: 1.5px solid currentColor; border-radius: 8px; padding: 10px 12px; margin-bottom: 18px; }
+h1 { font: 700 clamp(36px, 7vw, 56px)/1 var(--f-disp); letter-spacing: .01em; text-transform: uppercase; margin: 0 0 10px; text-wrap: balance; }
+.lead { font-size: 19px; max-width: 62ch; margin: 0; opacity: .92; }
+main { padding-block: 28px 60px; display: flex; flex-direction: column; gap: 22px; }
+section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px 20px; }
+h2 { font: 700 30px/1.1 var(--f-disp); text-transform: uppercase; letter-spacing: .02em; margin: 0 0 12px; text-wrap: balance; }
+h2 .n { color: var(--acc); margin-right: 10px; }
+h3 { font: 600 17px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .1em; color: var(--mute); margin: 20px 0 8px; }
+p, li { max-width: 66ch; }
+p { margin: 0 0 12px; }
+ul, ol { margin: 0 0 12px; padding-left: 22px; }
+li { margin-bottom: 6px; }
+b, strong { font-weight: 500; color: var(--ink); }
+kbd, .k { font: 500 14px/1 var(--f-disp); letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid var(--ink); border-radius: 6px; padding: 3px 7px; white-space: nowrap; }
+.k.pri { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.k.stop { background: var(--bad); border-color: var(--bad); color: var(--card); }
+.ref { font: 500 13px/1 var(--f-num); color: var(--acc); border: 1px solid var(--acc); border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.red { font: 500 15px/1 var(--f-num); color: var(--bad); background: var(--badbg); border: 1.5px solid var(--bad); border-radius: 6px; padding: 3px 8px; }
+.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; padding: 0; list-style: none; margin: 0; }
+.toc li { margin: 0; max-width: none; }
+.toc a { display: block; text-decoration: none; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-weight: 500; }
+.toc a span { color: var(--acc); font-family: var(--f-num); margin-right: 8px; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 26px; align-items: start; }
+.split.two { grid-template-columns: minmax(0, 1fr) 280px 280px; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
+figcaption { font-size: 14px; color: var(--mute); margin-top: 8px; }
+.benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.benefits li { margin: 0; background: var(--bg); border-radius: 10px; padding: 14px; max-width: none; }
+.benefits b { display: block; font: 700 19px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .02em; margin-bottom: 4px; }
+.note { border-left: 4px solid var(--acc); background: var(--bg); padding: 12px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; max-width: 66ch; }
+.note.warn { border-left-color: var(--bad); }
+table { border-collapse: collapse; width: 100%; font-size: 16px; }
+.tablewrap { overflow-x: auto; margin: 6px 0 12px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 14px/1.2 var(--f-disp); text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
+td:first-child { white-space: nowrap; }
+.faq dt { font-weight: 500; margin-top: 14px; }
+.faq dd { margin: 4px 0 0; color: var(--ink); max-width: 66ch; }
+footer { color: var(--mute); font-size: 14px; padding-block: 0 40px; }
+a { color: var(--acc); }
+a:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+@media (max-width: 820px) {
+  .split, .split.two { grid-template-columns: minmax(0, 1fr); }
+  figure { max-width: 300px; }
+  .split.two figure { max-width: 300px; }
+}
+@media print {
+  :root { --bg: #fff; --card: #fff; }
+  header.top { background: #fff; color: #000; border-bottom: 2px solid #000; }
+  .back, .toc { display: none; }
+  section.card { break-inside: avoid-page; border: 0; padding: 0; }
+  figure img { box-shadow: none; }
+  .split, .split.two { grid-template-columns: minmax(0, 1fr) 200px; }
+  .split.two figure:last-child { display: none; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="back" href="./">← Volver a la app</a>
+    <h1>Cómo protege los datos esta app</h1>
+    <p class="lead">Qué controles tiene, contra qué protege y qué no puede evitar. Escrito para quien tenga que decidir si se usa.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section class="card">
+  <h2><span class="n">1</span>Resumen</h2>
+  <ul>
+    <li>No hay servidor, base de datos ni cuentas. Los datos <b>nunca salen del aparato</b> salvo cuando el usuario exporta un Excel o una copia y la envía él mismo.</li>
+    <li>Los PV se guardan <b>cifrados con AES-256</b>. La clave sale del PIN del usuario y no se guarda en ningún sitio.</li>
+    <li>La app se <b>bloquea</b> sola por inactividad y limita los intentos de PIN.</li>
+    <li>El código publicado no contiene datos de ninguna prueba ni nombres de instalación, y no carga nada de otras webs.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2><span class="n">2</span>Controles que tiene</h2>
+  <h3>Datos guardados en el aparato</h3>
+  <ul>
+    <li><b>Cifrado AES-256-GCM</b> de cada PV, con la API de criptografía del propio navegador (Web Crypto). GCM además detecta cualquier modificación: un PV alterado se descarta en vez de cargarse.</li>
+    <li><b>Clave derivada del PIN</b> con PBKDF2-SHA-256, 600.000 iteraciones y sal aleatoria por aparato. La clave solo existe en memoria mientras la app está abierta y desbloqueada; el navegador la marca como no exportable.</li>
+    <li><b>PIN de 6 a 12 cifras</b>. Rechaza los obvios (todo el mismo número, 123456…).</li>
+    <li><b>Freno a los intentos</b>: tras 5 fallos obliga a esperar 30 s, y la espera se duplica con cada fallo hasta 15 minutos.</li>
+    <li><b>Bloqueo automático</b> a los 10 minutos sin uso y al volver a la app tras más de 2 minutos fuera. Al bloquearse se borra de la pantalla y de la memoria todo lo descifrado.</li>
+    <li><b>Copias de seguridad cifradas</b> con la misma clave. Para restaurarlas hace falta el PIN.</li>
+    <li><b>Borrado total</b> con doble confirmación (“He olvidado el PIN” o “Borrar todos los datos”).</li>
+  </ul>
+  <h3>La página</h3>
+  <ul>
+    <li><b>Solo HTTPS</b> (GitHub Pages con HTTPS obligatorio).</li>
+    <li><b>Política de seguridad de contenido (CSP) estricta</b>: solo ejecuta código de su propio sitio, no puede conectarse a ningún otro servidor ni enviar formularios. Aunque alguien colara texto malicioso, el navegador no lo ejecutaría.</li>
+    <li><b>Sin librerías externas en tiempo real</b>: la única librería (SheetJS, para crear el Excel) va incluida en la app con su huella SHA-384 comprobada al cargar. Las fuentes también son locales.</li>
+    <li><b>Todo lo que entra se valida</b>: una copia de seguridad manipulada se rechaza, y todo lo que se muestra en pantalla se escapa.</li>
+    <li>No se deja abrir dentro de otra página (evita que una web falsa la “envuelva”).</li>
+    <li>No envía referencias a otras webs y pide a los buscadores que no la indexen.</li>
+  </ul>
+  <h3>El código</h3>
+  <ul>
+    <li>Repositorio propio, separado de cualquier otro proyecto. Todo el código es visible y revisable.</li>
+    <li>Configuración recomendada en GitHub: verificación en dos pasos en la cuenta, un solo propietario, rama principal protegida contra borrado y reescritura, y avisos de secretos y vulnerabilidades activados.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2><span class="n">3</span>Lo que no puede evitar</h2>
+  <p>Ninguna app es imposible de atacar. Estos son los límites reales:</p>
+  <ul>
+    <li><b>El Excel exportado va sin cifrar.</b> Es una hoja normal para mandar por correo. Su seguridad es la del correo y la de quien lo recibe.</li>
+    <li><b>Un aparato desbloqueado y con la app abierta</b> deja ver los datos a quien lo tenga en la mano, hasta que salte el bloqueo. Hay que bloquear el móvil o la tablet.</li>
+    <li><b>Un móvil con virus o “rooteado”</b> puede leer la pantalla o el teclado. Ningún cifrado lo evita.</li>
+    <li><b>Un PIN de 6 cifras</b> tiene un millón de combinaciones. Si alguien copia los datos cifrados del aparato y prueba PIN fuera de la app, el freno de intentos no le afecta; las 600.000 iteraciones lo hacen lento, pero no imposible. Con 8 o más cifras es mucho más difícil. Se recomienda 8.</li>
+    <li><b>Quien controle la cuenta de GitHub</b> que publica la app podría cambiar el código. Por eso la cuenta debe tener verificación en dos pasos y un solo propietario.</li>
+    <li><b>Si se olvida el PIN, los datos se pierden.</b> Es el precio de que nadie más pueda abrirlos.</li>
+  </ul>
+</section>
+
+<section class="card">
+  <h2><span class="n">4</span>Recomendaciones de uso</h2>
+  <ul>
+    <li>PIN de 8 cifras o más, distinto del de desbloqueo del móvil.</li>
+    <li>Bloqueo de pantalla activado en el aparato.</li>
+    <li>Instalar siempre desde la dirección oficial y comprobar que empieza por https.</li>
+    <li>Enviar los Excel solo por el correo de trabajo.</li>
+    <li>Hacer una copia de seguridad cada cierto tiempo.</li>
+  </ul>
+</section>
+
+</main>
+<footer class="wrap">Documento técnico de la app Toma de datos PV.</footer>
+</body>
+</html>
